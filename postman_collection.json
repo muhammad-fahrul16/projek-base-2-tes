@@ -1,0 +1,188 @@
+{
+  "info": {
+    "name": "Final Project API Kos Untad",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "apiKey", "value": "kos-untad-key-2026" },
+    { "key": "tokenAdmin", "value": "" },
+    { "key": "tokenMhs", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "TC1 [Negatif] Request tanpa API Key -> 401",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v2/kos"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 401 tanpa x-api-key', function () {",
+              "  pm.response.to.have.status(401);",
+              "});",
+              "pm.test('Body memuat pesan error', function () {",
+              "  pm.expect(pm.response.json()).to.have.property('error');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "TC2 [Positif] Login Admin & Simpan Token",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "x-api-key", "value": "{{apiKey}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\":\"adminkos\",\"password\":\"tadulako2026\"}"
+        },
+        "url": "{{baseUrl}}/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 saat login admin', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Token tersimpan ke collection variable', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.token).to.be.a('string').and.not.empty;",
+              "  pm.collectionVariables.set('tokenAdmin', json.token);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "TC3 [Positif] Login Mahasiswa & Simpan Token",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "x-api-key", "value": "{{apiKey}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\":\"mhsuntad\",\"password\":\"kaledo2026\"}"
+        },
+        "url": "{{baseUrl}}/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 saat login mahasiswa', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Token mahasiswa tersimpan', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.token).to.be.a('string').and.not.empty;",
+              "  pm.collectionVariables.set('tokenMhs', json.token);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "TC4 [Negatif] Mahasiswa POST /v2/kos -> 403",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "x-api-key", "value": "{{apiKey}}" },
+          { "key": "Authorization", "value": "Bearer {{tokenMhs}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"nama_kos\":\"Kos Uji Mahasiswa\",\"kategori\":\"putra\",\"harga_bulanan\":650000}"
+        },
+        "url": "{{baseUrl}}/v2/kos"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 403 karena role mahasiswa tidak berhak', function () {",
+              "  pm.response.to.have.status(403);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "TC5 [Positif] GET /v1/kos Memiliki Header Sunset",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "x-api-key", "value": "{{apiKey}}" }
+        ],
+        "url": "{{baseUrl}}/v1/kos"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 pada /v1/kos', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Header Sunset tersedia', function () {",
+              "  pm.response.to.have.header('Sunset');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "TC6 [Positif] GraphQL Query semuaKos + kamar",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "x-api-key", "value": "{{apiKey}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\":\"query { semuaKos { id nama_kos kamar { id nomor_kamar tersedia } } }\"}"
+        },
+        "url": "{{baseUrl}}/graphql"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 dan data GraphQL valid', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.data.semuaKos).to.be.an('array');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    }
+  ]
+}
