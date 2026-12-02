@@ -1,0 +1,540 @@
+openapi: 3.0.3
+info:
+  title: API Manajemen Kos & Kamar Untad / Palu
+  version: 2.0.0
+  description: >-
+    API REST & GraphQL manajemen kos dan kamar berelasi di sekitar Universitas
+    Tadulako / Kota Palu. Seluruh request wajib menyertakan header x-api-key.
+    Operasi tulis, ubah, dan hapus memerlukan Bearer token dari POST /login
+    dengan role admin.
+servers:
+  - url: http://localhost:3000
+    description: Server lokal pengembangan
+tags:
+  - name: Auth
+    description: Autentikasi dan penerbitan token
+  - name: KosV2
+    description: Manajemen data kos versi 2 (termasuk relasi kamar & 2 public API)
+  - name: KamarV2
+    description: Manajemen data kamar berelasi dengan kos
+  - name: KosV1Deprecated
+    description: Endpoint versi lama (akan dihentikan, sertakan header Sunset)
+security:
+  - ApiKeyAuth: []
+paths:
+  /login:
+    post:
+      tags: [Auth]
+      summary: Login untuk mendapatkan token bertanda tangan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/TidakValid'
+        '401':
+          $ref: '#/components/responses/TidakDikenali'
+        '405':
+          $ref: '#/components/responses/MethodTidakDiizinkan'
+  /v2/kos:
+    get:
+      tags: [KosV2]
+      summary: Membaca daftar seluruh kos (/v2)
+      parameters:
+        - name: kategori
+          in: query
+          required: false
+          description: Filter kategori kos (putra, putri, campur)
+          schema:
+            type: string
+            enum: [putra, putri, campur]
+      responses:
+        '200':
+          description: Daftar kos versi 2
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/KosV2'
+        '401':
+          $ref: '#/components/responses/TidakDikenali'
+    post:
+      tags: [KosV2]
+      summary: Menambah data kos baru (khusus admin)
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KosInputV2'
+      responses:
+        '201':
+          description: Data kos berhasil ditambahkan
+          headers:
+            Location:
+              description: Alamat resource kos baru
+              schema:
+                type: string
+                example: /v2/kos/3
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KosV2'
+        '400':
+          $ref: '#/components/responses/TidakValid'
+        '401':
+          $ref: '#/components/responses/TidakDikenali'
+        '403':
+          $ref: '#/components/responses/TidakBerhak'
+  /v2/kos/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: ID unik kos (bilangan bulat positif)
+        schema:
+          type: integer
+          minimum: 1
+          example: 1
+    get:
+      tags: [KosV2]
+      summary: Membaca detail kos + kamar berelasi + Nominatim & Overpass API
+      responses:
+        '200':
+          description: Detail kos beserta daftar kamar terkait dan hasil 2 public API
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KosDetailV2'
+        '400':
+          $ref: '#/components/responses/TidakValid'
+        '401':
+          $ref: '#/components/responses/TidakDikenali'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+    put:
+      tags: [KosV2]
+      summary: Memperbarui data kos (khusus admin)
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KosInputV2'
+      responses:
+        '200':
+          description: Data kos diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KosV2'
+        '400':
+          $ref: '#/components/responses/TidakValid'
+        '401':
+          $ref: '#/components/responses/TidakDikenali'
+        '403':
+          $ref: '#/components/responses/TidakBerhak'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+    delete:
+      tags: [KosV2]
+      summary: Menghapus data kos (khusus admin)
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      responses:
+        '204':
+          description: Data kos dihapus tanpa body
+        '400':
+          $ref: '#/components/responses/TidakValid'
+        '401':
+          $ref: '#/components/responses/TidakDikenali'
+        '403':
+          $ref: '#/components/responses/TidakBerhak'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+  /v2/kamar:
+    get:
+      tags: [KamarV2]
+      summary: Membaca daftar kamar (mendukung filter ?kos_id=)
+      parameters:
+        - name: kos_id
+          in: query
+          required: false
+          description: Filter kamar berdasarkan ID kos induk
+          schema:
+            type: integer
+            minimum: 1
+            example: 1
+      responses:
+        '200':
+          description: Daftar kamar
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Kamar'
+        '400':
+          $ref: '#/components/responses/TidakValid'
+        '401':
+          $ref: '#/components/responses/TidakDikenali'
+    post:
+      tags: [KamarV2]
+      summary: Menambah kamar baru pada kos tertentu (khusus admin)
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KamarInput'
+      responses:
+        '201':
+          description: Kamar berhasil ditambahkan
+          headers:
+            Location:
+              description: Alamat resource kamar baru
+              schema:
+                type: string
+                example: /v2/kamar/4
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Kamar'
+        '400':
+          $ref: '#/components/responses/TidakValid'
+        '401':
+          $ref: '#/components/responses/TidakDikenali'
+        '403':
+          $ref: '#/components/responses/TidakBerhak'
+  /v2/kamar/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: ID unik kamar (bilangan bulat positif)
+        schema:
+          type: integer
+          minimum: 1
+          example: 1
+    get:
+      tags: [KamarV2]
+      summary: Membaca detail kamar berdasarkan ID
+      responses:
+        '200':
+          description: Detail kamar
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Kamar'
+        '400':
+          $ref: '#/components/responses/TidakValid'
+        '401':
+          $ref: '#/components/responses/TidakDikenali'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+    put:
+      tags: [KamarV2]
+      summary: Memperbarui data kamar (khusus admin)
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KamarInput'
+      responses:
+        '200':
+          description: Data kamar diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Kamar'
+        '400':
+          $ref: '#/components/responses/TidakValid'
+        '401':
+          $ref: '#/components/responses/TidakDikenali'
+        '403':
+          $ref: '#/components/responses/TidakBerhak'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+    delete:
+      tags: [KamarV2]
+      summary: Menghapus data kamar (khusus admin)
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      responses:
+        '204':
+          description: Data kamar dihapus tanpa body
+        '400':
+          $ref: '#/components/responses/TidakValid'
+        '401':
+          $ref: '#/components/responses/TidakDikenali'
+        '403':
+          $ref: '#/components/responses/TidakBerhak'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+  /v1/kos:
+    get:
+      tags: [KosV1Deprecated]
+      summary: Membaca daftar kos format lama (Deprecated)
+      description: >-
+        Versi /v1 dilayani sementara dengan bentuk data lama dan menyertakan
+        header Sunset (berakhir 30 Juni 2027). Gunakan /v2/kos.
+      deprecated: true
+      parameters:
+        - name: type
+          in: query
+          required: false
+          description: Filter tipe kos format lama (putra, putri, campur)
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Daftar kos format lama
+          headers:
+            Sunset:
+              schema:
+                type: string
+                example: Wed, 30 Jun 2027 00:00:00 GMT
+              description: Tanggal berakhirnya layanan /v1
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/KosV1'
+        '401':
+          $ref: '#/components/responses/TidakDikenali'
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Token
+  schemas:
+    Lokasi:
+      type: object
+      properties:
+        lat:
+          type: number
+          format: float
+          example: -0.844396
+        lng:
+          type: number
+          format: float
+          example: 119.887543
+    KosV1:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Pondok Tondo Asri
+        type:
+          type: string
+          example: putra
+        price:
+          type: integer
+          example: 750000
+        coordinates:
+          type: object
+          properties:
+            latitude:
+              type: number
+              format: float
+              example: -0.844396
+            longitude:
+              type: number
+              format: float
+              example: 119.887543
+    KosV2:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        nama_kos:
+          type: string
+          example: Pondok Tondo Asri
+        kategori:
+          type: string
+          enum: [putra, putri, campur]
+          example: putra
+        harga_bulanan:
+          type: integer
+          example: 750000
+        lokasi:
+          $ref: '#/components/schemas/Lokasi'
+    KosDetailV2:
+      allOf:
+        - $ref: '#/components/schemas/KosV2'
+        - type: object
+          properties:
+            kamar:
+              type: array
+              items:
+                $ref: '#/components/schemas/Kamar'
+            public_api:
+              type: object
+              properties:
+                nominatim_wilayah:
+                  type: object
+                  additionalProperties: true
+                overpass_fasilitas_sekitar:
+                  type: object
+                  additionalProperties: true
+    KosInputV2:
+      type: object
+      required: [nama_kos, kategori, harga_bulanan]
+      properties:
+        nama_kos:
+          type: string
+          example: Kos Bumi Tadulako
+        kategori:
+          type: string
+          enum: [putra, putri, campur]
+          example: campur
+        harga_bulanan:
+          type: integer
+          example: 800000
+        lokasi:
+          $ref: '#/components/schemas/Lokasi'
+    Kamar:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        kos_id:
+          type: integer
+          example: 1
+        nomor_kamar:
+          type: string
+          example: A-01
+        kapasitas:
+          type: integer
+          example: 1
+        harga_bulanan:
+          type: integer
+          example: 750000
+        tersedia:
+          type: boolean
+          example: true
+    KamarInput:
+      type: object
+      required: [kos_id, nomor_kamar, harga_bulanan]
+      properties:
+        kos_id:
+          type: integer
+          example: 1
+        nomor_kamar:
+          type: string
+          example: A-03
+        kapasitas:
+          type: integer
+          example: 1
+        harga_bulanan:
+          type: integer
+          example: 750000
+        tersedia:
+          type: boolean
+          example: true
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          example: adminkos
+        password:
+          type: string
+          example: tadulako2026
+    LoginResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        tokenType:
+          type: string
+          example: Bearer
+        expiresIn:
+          type: integer
+          example: 3600
+        user:
+          type: object
+          properties:
+            id:
+              type: integer
+              example: 1
+            username:
+              type: string
+              example: adminkos
+            role:
+              type: string
+              example: admin
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+          example: Data tidak ditemukan
+  responses:
+    TidakValid:
+      description: Request tidak valid atau field wajib kurang
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    TidakDikenali:
+      description: API key atau token tidak disertakan / tidak sah / kedaluwarsa
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    TidakBerhak:
+      description: Role pengguna tidak memiliki hak akses untuk tindakan ini
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    TidakDitemukan:
+      description: Resource dengan ID tersebut tidak ditemukan
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    MethodTidakDiizinkan:
+      description: Method HTTP tidak diizinkan pada endpoint ini
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
