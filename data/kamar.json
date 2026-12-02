@@ -1,0 +1,26 @@
+[
+  {
+    "id": 1,
+    "kos_id": 1,
+    "nomor_kamar": "A-01",
+    "kapasitas": 1,
+    "harga_bulanan": 750000,
+    "tersedia": true
+  },
+  {
+    "id": 2,
+    "kos_id": 1,
+    "nomor_kamar": "A-02",
+    "kapasitas": 2,
+    "harga_bulanan": 900000,
+    "tersedia": false
+  },
+  {
+    "id": 3,
+    "kos_id": 2,
+    "nomor_kamar": "B-01",
+    "kapasitas": 1,
+    "harga_bulanan": 850000,
+    "tersedia": true
+  }
+]

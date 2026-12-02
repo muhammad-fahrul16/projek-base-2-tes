@@ -1,13 +1,14 @@
 {
-  "name": "projek",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "name": "projek-kos-untad",
+  "version": "2.0.0",
+  "description": "API Manajemen Kos dan Kamar Wilayah Untad / Palu",
+  "main": "serverkos.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node --watch --env-file=.env serverkos.js",
+    "client": "node --env-file=.env client.js"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs"
+  "type": "commonjs",
+  "dependencies": {
+    "graphql": "^16.9.0"
+  }
 }

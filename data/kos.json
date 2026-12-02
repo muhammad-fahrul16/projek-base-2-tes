@@ -1,12 +1,22 @@
 [
   {
     "id": 1,
-    "name": "w",
+    "name": "Pondok Tondo Asri",
     "type": "putra",
-    "price": 300,
+    "price": 750000,
     "coordinates": {
       "latitude": -0.844396,
       "longitude": 119.887543
+    }
+  },
+  {
+    "id": 2,
+    "name": "Griya Talise Mahasiswa",
+    "type": "putri",
+    "price": 850000,
+    "coordinates": {
+      "latitude": -0.87812,
+      "longitude": 119.87451
     }
   }
 ]
