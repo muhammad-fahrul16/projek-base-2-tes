@@ -1,5 +1,5 @@
 // =============================================================================
-// FINAL PROJECT REKAYASA API: MANAJEMEN KOS & KAMAR (VERSI INTI / PRA-PUBLIC API)
+// FINAL PROJECT REKAYASA API: MANAJEMEN KOS & KAMAR (SERVER + MODUL PUBLIC API)
 // =============================================================================
 
 console.log('Stacia Nathalie Rarea - F5512510013');
@@ -11,6 +11,10 @@ const fs = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
 const { buatGraphQLHandler } = require('./graphqlSchema');
+const {
+    ambilDetailWilayahNominatim,
+    ambilFasilitasSekitarOverpass
+} = require('./publicApis');
 
 const PORT = Number(process.env.PORT || 3000);
 const TOKEN_SECRET = process.env.TOKEN_SECRET;
@@ -289,7 +293,7 @@ async function tanganiLogin(req, res) {
 }
 
 // -----------------------------------------------------------------------------
-// HANDLER KOS & KAMAR (/v1 dan /v2)
+// HANDLER KOS & KAMAR (/v1 dan /v2 + 2 PUBLIC API)
 // -----------------------------------------------------------------------------
 async function daftarKosV1(req, res, url) {
     let data = await bacaKos();
@@ -325,13 +329,21 @@ async function detailKosV2(req, res, id) {
         return kirimError(res, 404, `kos dengan id ${id} tidak ditemukan`);
     }
 
+    const lat = item.coordinates ? item.coordinates.latitude : -0.844396;
+    const lon = item.coordinates ? item.coordinates.longitude : 119.887543;
+
+    const [wilayah, fasilitasSekitar] = await Promise.all([
+        ambilDetailWilayahNominatim(lat, lon),
+        ambilFasilitasSekitarOverpass(lat, lon, 700)
+    ]);
+
     const kamarTerkait = daftarKamar.filter((km) => km.kos_id === id);
     return kirimJSON(res, 200, {
         ...toV2Kos(item),
         kamar: kamarTerkait,
         public_api: {
-            status: 'pra_integrasi',
-            catatan: 'Belum dihubungkan ke modul publicApis.js'
+            nominatim_wilayah: wilayah,
+            overpass_fasilitas_sekitar: fasilitasSekitar
         }
     });
 }
@@ -626,5 +638,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
-    console.log(`Server berjalan di http://localhost:${PORT} (Versi Pra-Public API)`);
+    console.log(`Server berjalan di http://localhost:${PORT} (Terpisah + Modul Public API)`);
 });
