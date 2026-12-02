@@ -1,0 +1,12 @@
+[
+  {
+    "id": 1,
+    "name": "w",
+    "type": "putra",
+    "price": 300,
+    "coordinates": {
+      "latitude": -0.844396,
+      "longitude": 119.887543
+    }
+  }
+]
